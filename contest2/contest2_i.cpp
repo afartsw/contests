@@ -5,6 +5,14 @@
 
 using Matrix = std::vector<std::vector<long long>>;
 
+Matrix CreateIdentityMatrix(size_t size, long long mod) {
+    Matrix identity(size, std::vector<long long>(size, 0));
+    for (size_t i = 0; i < size; ++i) {
+        identity[i][i] = 1 % mod;
+    }
+    return identity;
+}
+
 Matrix MultiplyMatrices(const Matrix& matrix_a,
                         const Matrix& matrix_b,
                         long long mod) {
@@ -26,11 +34,7 @@ Matrix MultiplyMatrices(const Matrix& matrix_a,
 
 Matrix PowerMatrix(Matrix base, long long power_value, long long mod) {
     size_t size = base.size();
-    Matrix result(size, std::vector<long long>(size, 0));
-
-    for (size_t i = 0; i < size; ++i) {
-        result[i][i] = 1;
-    }
+    Matrix result = CreateIdentityMatrix(size, mod);
 
     while (power_value > 0) {
         if (power_value % 2 == 1) {
@@ -95,49 +99,42 @@ long long HandleZeroCase(int num_rows, long long mod) {
     return total;
 }
 
-long long ComputeResult(std::string n_str, int num_rows, long long mod) {
+long long ComputeResult(const std::string& n_str, int num_rows, long long mod) {
     if (n_str == "0") {
         return HandleZeroCase(num_rows, mod);
     }
 
-    DecrementString(n_str);
+    std::string work_str = n_str;
+    DecrementString(work_str);
 
     int total_masks = 1 << num_rows;
     Matrix transition = BuildTransitionMatrix(num_rows);
+    Matrix result_matrix = CreateIdentityMatrix(static_cast<size_t>(total_masks), mod);
 
-    Matrix result_matrix(total_masks, std::vector<long long>(total_masks, 0));
-    for (int i = 0; i < total_masks; ++i) {
-        result_matrix[i][i] = 1;
-    }
-
-    for (std::string::size_type idx = 0; idx < n_str.size(); ++idx) {
-        int digit = n_str[idx] - '0';
+    for (std::string::size_type idx = 0; idx < work_str.size(); ++idx) {
+        int digit = work_str[idx] - '0';
         result_matrix = PowerMatrix(result_matrix, 10, mod);
         Matrix digit_matrix = PowerMatrix(transition, digit, mod);
         result_matrix = MultiplyMatrices(result_matrix, digit_matrix, mod);
     }
 
-    std::vector<long long> dp(total_masks, 1);
-    std::vector<long long> final_dp(total_masks, 0);
+    std::vector<long long> base_ways(total_masks, 1 % mod);
+    std::vector<long long> ways_by_mask(total_masks, 0);
 
     for (int i = 0; i < total_masks; ++i) {
         long long sum = 0;
         for (int j = 0; j < total_masks; ++j) {
-            sum = (sum + result_matrix[i][j] * dp[j]) % mod;
+            sum = (sum + result_matrix[i][j] * base_ways[j]) % mod;
         }
-        final_dp[i] = sum;
+        ways_by_mask[i] = sum;
     }
 
     long long total_ways = 0;
     for (int i = 0; i < total_masks; ++i) {
-        total_ways = (total_ways + final_dp[i]) % mod;
+        total_ways = (total_ways + ways_by_mask[i]) % mod;
     }
 
     return total_ways;
-}
-
-void PrintResult(long long answer) {
-    std::cout << answer << "\n";
 }
 
 int main() {
@@ -148,7 +145,7 @@ int main() {
     if (!(std::cin >> n_str >> num_rows >> mod)) return 0;
 
     long long answer = ComputeResult(n_str, num_rows, mod);
-    PrintResult(answer);
+    std::cout << answer << "\n";
 
     return 0;
 }
